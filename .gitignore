@@ -1,0 +1,10 @@
+venv/
+venv311/
+__pycache__/
+*.pyc
+.env
+cache/
+.vscode/
+model/
+logs/
+.env/

@@ -1,0 +1,12 @@
+edge-tts
+google-genai
+groq
+pdfplumber
+pillow
+pyaudio
+pygame
+pypdfium2
+pytesseract
+python-dotenv
+requests
+vosk

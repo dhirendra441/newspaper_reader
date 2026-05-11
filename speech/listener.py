@@ -2,7 +2,7 @@ import pyaudio
 import json
 import time
 from vosk import Model, KaldiRecognizer
-from speech.tts import is_speaking
+from speech.tts import is_currently_speaking
 
 # Load models
 model_en = Model("model/vosk-model-en-in-0.5")
@@ -24,12 +24,19 @@ stream = audio.open(
 stream.start_stream()
 
 
-def listen():
+def listen(stop_event=None, timeout_seconds=None):
     global stream
+    started_at = time.time()
 
     while True:
+        if stop_event is not None and stop_event.is_set():
+            return ""
+
+        if timeout_seconds is not None and (time.time() - started_at) >= timeout_seconds:
+            return ""
+
         # Pause listening while speaking
-        if is_speaking:
+        if is_currently_speaking():
             time.sleep(0.2)
             continue
 

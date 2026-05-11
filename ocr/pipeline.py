@@ -1,43 +1,58 @@
-import subprocess
-import os
-import pdfplumber
-from config import IMAGE_PATH, OCR_PDF
+from pathlib import Path
 
-def run_ocr_pipeline():
-    if not os.path.exists(IMAGE_PATH):
-        raise FileNotFoundError(f"Image not found: {IMAGE_PATH}")
+from PIL import Image, ImageOps
+import pypdfium2 as pdfium
+import pytesseract
 
-    print("DEBUG: Running OCR on", IMAGE_PATH)
+from config import IMAGE_PATH, OCR_LANGUAGES, SUPPORTED_IMAGE_SUFFIXES
 
-    result = subprocess.run(
-        [
-            "ocrmypdf",
-            "--deskew",
-            "--optimize", "0",
-            IMAGE_PATH,
-            OCR_PDF
-        ],
-        capture_output=True,
-        text=True
-    )
 
-    if result.returncode != 0:
-        print("OCR STDERR:\n", result.stderr)
-        raise RuntimeError("OCRmyPDF failed")
+def _prepare_image(image: Image.Image) -> Image.Image:
+    grayscale = ImageOps.grayscale(image)
+    return ImageOps.autocontrast(grayscale)
 
-    print("DEBUG: OCR PDF created:", OCR_PDF)
 
+def _ocr_image(image: Image.Image) -> str:
+    prepared = _prepare_image(image)
+    return pytesseract.image_to_string(prepared, lang=OCR_LANGUAGES)
+
+
+def _ocr_pdf_file(pdf_path: Path) -> str:
     extracted = []
+    document = pdfium.PdfDocument(str(pdf_path))
 
-    with pdfplumber.open(OCR_PDF) as pdf:
-        for page in pdf.pages:
-            text = page.extract_text()
-            if text:
-                extracted.append(text)
+    for page_index in range(len(document)):
+        page = document[page_index]
+        bitmap = page.render(scale=2.2)
+        image = bitmap.to_pil()
+        text = _ocr_image(image).strip()
+        if text:
+            extracted.append(text)
 
-    final_text = "\n".join(extracted)
+    return "\n\n".join(extracted)
+
+
+def _ocr_image_file(image_path: Path) -> str:
+    with Image.open(image_path) as image:
+        return _ocr_image(image).strip()
+
+
+def run_ocr_pipeline(source_path: str | None = None) -> str:
+    path = Path(source_path or IMAGE_PATH)
+    if not path.exists():
+        raise FileNotFoundError(f"Input not found: {path}")
+
+    print("DEBUG: Running OCR on", path)
+
+    suffix = path.suffix.lower()
+    if suffix == ".pdf":
+        final_text = _ocr_pdf_file(path)
+    elif suffix in SUPPORTED_IMAGE_SUFFIXES:
+        final_text = _ocr_image_file(path)
+    else:
+        raise ValueError(f"OCR is not supported for: {suffix or 'unknown type'}")
 
     if not final_text.strip():
-        raise RuntimeError("OCR completed but no text extracted")
+        raise RuntimeError("OCR completed but no text was extracted")
 
     return final_text

@@ -2,13 +2,21 @@ import os
 import json
 import re
 import hashlib
+from dotenv import load_dotenv
 from google import genai
 from google.genai import types
 
 MODEL_NAME = "models/gemini-2.5-flash"
 CACHE_DIR = "cache"
 
-client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
+load_dotenv(override=True)
+
+
+def _get_client():
+    api_key = os.getenv("GEMINI_API_KEY", "").strip()
+    if not api_key:
+        return None
+    return genai.Client(api_key=api_key)
 
 
 def get_cache_filename(text: str):
@@ -105,6 +113,9 @@ OCR TEXT
 
     try:
         print("Calling Gemini to structure articles...")
+        client = _get_client()
+        if client is None:
+            raise RuntimeError("GEMINI_API_KEY is not configured")
 
         response = client.models.generate_content(
             model=MODEL_NAME,

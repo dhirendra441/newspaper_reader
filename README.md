@@ -172,5 +172,5 @@ See `requirements.txt` for the complete list:
 
 Feel free to submit issues and pull requests to improve the project.
 
-## License
+
 
